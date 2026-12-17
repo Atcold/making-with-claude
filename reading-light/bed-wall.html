@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reading light: bed wall</title>
+<style>
+:root{--ink:#16191c;--mute:#8a9099;--acc:#e8251a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;font:15px/1.5 Inter,system-ui,sans-serif;background:#fff;color:var(--ink)}
+header{padding:16px 24px 0}
+h1{font-size:28px;margin:0;line-height:1.1}
+header p{margin:6px 0 0;color:#555;max-width:80ch}
+main{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:24px;padding:16px 24px}
+.v{position:relative}
+h2{font-size:15px;margin:0 0 4px;font-weight:600}
+svg{display:block}
+svg *{vector-effect:non-scaling-stroke}
+.wall{fill:#e4e7ea}.cab{fill:#f3efe4;stroke:#aaa}.blk{fill:#26282b}.wht{fill:#fff;stroke:#555}
+.mat{fill:#fff;stroke:#888;stroke-dasharray:6 4}.tr{fill:#f4f2ec;stroke:#888}
+.ex{fill:var(--acc)}.fl{stroke:#555;stroke-width:2}.dl{stroke:var(--acc);stroke-width:1}
+input.d{position:absolute;transform:translate(-50%,-50%);width:64px;font-size:14px;font-family:inherit;padding:3px 4px;text-align:center;border:1px solid #c9ced4;border-radius:4px;background:#fff;color:var(--mute);font-style:italic}
+input.d.set{color:#0b3d6b;background:#cfe3f1;font-style:normal;border-color:#80b1d3;font-weight:600}
+input.d:focus{outline:2px solid var(--acc);z-index:2}
+.bar{padding:0 24px 24px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+#st{font-weight:600}
+button{font:inherit;padding:8px 14px;border:1px solid var(--ink);background:#fff;border-radius:4px;cursor:pointer}
+.sec{font-size:20px;padding:0 24px;margin:8px 0}h3{font-size:15px;margin:0 0 4px}
+.pg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;padding:0 24px 24px}.pg p{margin:6px 0 0}
+.bm{fill:#ffed6f;opacity:.6}.sh{fill:#16191c;opacity:.3}.lp{fill:var(--acc)}.pl{fill:#f1f1f1;stroke:#999}
+.bd{fill:none;stroke:#555;stroke-width:6;stroke-linecap:round;stroke-linejoin:round}.hd{fill:#d9d9d9;stroke:#555}.bf{fill:#bdbdbd;stroke:#555;stroke-linejoin:round}.ey{fill:#16191c}.bk{stroke:#16191c;stroke-width:5}
+label.r{display:inline-flex;gap:6px;align-items:center}label.r[hidden]{display:none}input.d.s{position:static;transform:none}
+button[aria-pressed=true]{background:var(--ink);color:#fff}
+@media(max-width:900px){.pg{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:800px){main{grid-template-columns:minmax(0,1fr)}}
+</style></head><body>
+<header><h1>Reading light: bed wall</h1>
+<p>All values in cm. Grey italic numbers are estimates from the photo; type the measured value over each one and it turns blue, and the drawing redraws to scale. Hover or click a field to see what it measures.</p></header>
+<main>
+<div class="v" id="front"><h2>Front view</h2><svg id="fs"></svg></div>
+<div class="v" id="side"><h2>Side view (wall on the left)</h2><svg id="ss"></svg></div>
+</main>
+<section><h2 class="sec">Light positions</h2>
+<div class="bar">Pose <button id="ps">Sitting up</button><button id="pl">Lying down</button><span id="rd"></span></div>
+<div class="pg">
+<div class="v" id="hA"><h3>A · under the cabinet</h3><svg id="sA"></svg><p id="oA"></p></div>
+<div class="v" id="hB"><h3>B · under the black shelf</h3><svg id="sB"></svg><p id="oB"></p></div>
+<div class="v" id="hC"><h3>C · under the white shelf</h3><svg id="sC"></svg><p id="oC"></p></div>
+</div></section>
+<div class="bar"><span id="st">Click a field</span><button id="cp">Copy values</button><span id="msg"></span></div>
+<script>
+{
+const F=[
+['cW','cabinet width, whole front',1000],
+['cH','cabinet height',700],
+['pT','left panel thickness',0],
+['C','floor to cabinet underside',1650],
+['cD','cabinet depth',600],
+['bY','floor to black shelf underside',1340],
+['bT','black shelf thickness',50],
+['bL','left panel to black shelf',0],
+['bW','black shelf length',1100],
+['bD','black shelf depth',260],
+['wY','floor to white shelf underside',1040],
+['wT','white shelf thickness',50],
+['wL','left panel to white shelf',0],
+['wW','white shelf length',1100],
+['wD','white shelf depth',260],
+['hL','left panel to headboard',0],
+['hW','headboard width',1070],
+['hY','floor to headboard top',770],
+['hT','headboard thickness',50],
+['mY','floor to mattress top',400],
+['mW','mattress width',900],
+['tX','left panel to trunking',1210],
+['tW','trunking width',25],
+['tY','floor to trunking top (black shelf exit)',1440],
+['eY','floor to white shelf exit',1100],
+['tB','floor to trunking bottom (socket)',520],
+['aX','A: lamp distance from wall',450,'hA'],
+['bX','B: lamp distance from wall',230,'hB'],
+['cX','C: lamp distance from wall',230,'hC'],
+['sEx','eyes from wall',350,'s'],
+['sEy','eyes above mattress',400,'s'],
+['sBx','book from wall',600,'s'],
+['sBy','book above mattress',320,'s'],
+['lEx','eyes from wall',500,'l'],
+['lEy','eyes above mattress',400,'l'],
+['lBx','book from wall',280,'l'],
+['lBy','book above mattress',160,'l']];
+const K='reading-light-bed-wall-v1',def=Object.fromEntries(F.map(f=>[f[0],f[2]]));
+let S={};try{S=JSON.parse(localStorage.getItem(K))||{}}catch(e){}
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
+const v=id=>+(S[id]??def[id]);
+const $=i=>document.getElementById(i),st=$('st'),fs=$('fs'),ss=$('ss');
+const sideIds=['cD','bD','wD','hT'],inp={};
+let pose='s';try{pose=localStorage.getItem(K+'-pose')||'s'}catch(e){}
+for(const [id,l,d,h] of F){
+ const e=document.createElement('input');
+ e.className='d'+(id in S?' set':'');e.id=id;e.type='text';e.inputMode='numeric';
+ e.title=l+' (cm)';e.setAttribute('aria-label',l+' in cm');e.value=(S[id]??d)/10;
+ e.addEventListener('focus',()=>{st.textContent=l+' (cm)';e.select()});
+ e.addEventListener('input',()=>{const n=parseFloat(e.value);
+  if(e.value.trim()===''){delete S[id];e.classList.remove('set')}
+  else if(isFinite(n)){S[id]=n*10;e.classList.add('set')}
+  save();draw()});
+ e.addEventListener('blur',()=>{if(e.value.trim()==='')e.value=d/10});
+ if(h==='s'||h==='l'){e.classList.add('s');const lb=document.createElement('label');lb.className='r '+h;lb.append(l+' ',e);$('rd').appendChild(lb)}
+ else (h?$(h):sideIds.includes(id)?$('side'):$('front')).appendChild(e);inp[id]=e}
+const setPose=p=>{pose=p;try{localStorage.setItem(K+'-pose',p)}catch(e){}
+ for(const b of ['s','l'])$('p'+b).setAttribute('aria-pressed',b===p);
+ document.querySelectorAll('label.r').forEach(x=>x.hidden=!x.classList.contains(p));draw()};
+$('ps').onclick=()=>setPose('s');$('pl').onclick=()=>setPose('l');
+function view(svg,vb,build){
+ const C=v('C'),P=[],pos={};
+ const r=(x,y,w,h,c)=>P.push(`<rect x="${x}" y="${C-y-h}" width="${Math.max(w,0)}" height="${Math.max(h,0)}" class="${c}"/>`);
+ const L=(x1,y1,x2,y2,c)=>P.push(`<line x1="${x1}" y1="${C-y1}" x2="${x2}" y2="${C-y2}" class="${c}"/>`);
+ const dim=(x1,y1,x2,y2,id,f=.5)=>{L(x1,y1,x2,y2,'dl');
+  if(y1===y2){L(x1,y1-30,x1,y1+30,'dl');L(x2,y2-30,x2,y2+30,'dl')}else{L(x1-30,y1,x1+30,y1,'dl');L(x2-30,y2,x2+30,y2,'dl')}
+  pos[id]=[x1+(x2-x1)*f,y1+(y2-y1)*f]};
+ build(r,L,dim,pos,P);
+ svg.setAttribute('viewBox',vb.join(' '));svg.innerHTML=P.join('');
+ const s=Math.min(svg.parentNode.clientWidth/vb[2],(innerHeight-170)/vb[3]);
+ svg.style.width=vb[2]*s+'px';svg.style.height=vb[3]*s+'px';
+ const a=svg.getBoundingClientRect(),b=svg.parentNode.getBoundingClientRect(),ox=a.left-b.left,oy=a.top-b.top;
+ for(const id in pos){const [x,y]=pos[id];inp[id].style.left=(ox+(x-vb[0])*s)+'px';inp[id].style.top=(oy+(C-y-vb[1])*s)+'px'}}
+function draw(){
+ const C=v('C'),g={};for(const f of F)g[f[0]]=v(f[0]);
+ const {eY,cW,cH,pT,mW,tB,cD,bY,bT,bL,bW,wY,wT,wL,wW,hL,hW,hY,hT,mY,tX,tW,tY,bD,wD}=g;
+ const W=cW-pT;
+ view(fs,[-360,-(cH+150),W+900,C+cH+350],(r,L,dim,pos)=>{
+  r(-pT,0,pT,C,'wall');pos.pT=[-pT/2,300];r(-pT,C,cW,cH,'cab');L(-360,0,W+540,0,'fl');
+  dim(-pT,C+cH+70,W,C+cH+70,'cW');dim(-290,C,-290,C+cH,'cH');
+  r(tX,tB,tW,tY-tB,'tr');pos.tW=[tX+tW+100,(tB+tY)/2];dim(W+360,0,W+360,tB,'tB');r(tX-25,eY-20,tW+50,40,'ex');r(tX-25,tY-40,tW+50,40,'ex');dim(W+450,0,W+450,eY,'eY',.62);
+  r(hL,0,hW,hY,'blk');r(hL+(hW-mW)/2,0,mW,mY,'mat');pos.mW=[hL+hW/2,mY/2];pos.hW=[hL+hW/2,(mY+hY)/2];
+  r(wL,wY,wW,wT,'wht');pos.wW=[wL+wW/2,wY+wT/2];pos.wT=[wL+wW*.85,wY+wT/2];
+  r(bL,bY,bW,bT,'blk');pos.bW=[bL+bW/2,bY+bT/2];pos.bT=[bL+bW*.85,bY+bT/2];
+  dim(-290,0,-290,C,'C');dim(-190,0,-190,bY,'bY');dim(-100,0,-100,wY,'wY');
+  dim(W+90,0,W+90,hY,'hY');dim(W+180,0,W+180,mY,'mY');dim(W+270,0,W+270,tY,'tY',.75);
+  dim(0,bY+bT+80,bL,bY+bT+80,'bL');
+  dim(0,wY-80,wL,wY-80,'wL');dim(0,hY+80,hL,hY+80,'hL');dim(0,tB+100,tX,tB+100,'tX',.85)});
+ view(ss,[-150,-(cH+150),1450,C+cH+350],(r,L,dim,pos)=>{
+  r(-60,0,60,C+cH,'wall');r(0,C,cD,cH,'cab');L(-150,0,1300,0,'fl');
+  dim(0,C-80,cD,C-80,'cD');
+  r(0,0,hT,hY,'blk');r(hT,0,1250-hT,mY,'mat');pos.hT=[hT+110,(mY+hY)/2];
+  r(0,wY,wD,wT,'wht');r(0,bY,bD,bT,'blk');
+  dim(0,bY+bT+80,bD,bY+bT+80,'bD');dim(0,wY-80,wD,wY-80,'wD')});
+ const ex=v(pose+'Ex'),ey=mY+v(pose+'Ey'),bx=v(pose+'Bx'),by=mY+v(pose+'By');
+ const ul=Math.hypot(bx-ex,by-ey)||1,nx=(bx-ex)/ul,ny=(by-ey)/ul,hx=ex-70*nx,hy=ey-70*ny,R=100;
+ const pts=[...Array(21)].map((_,i)=>{const t=(i/20-.5)*220;return[bx-ny*t,by+nx*t]});
+ const solid=[[0,bY,bD,bT],[0,wY,wD,wT],[0,C,cD,cH],[0,0,hT,hY]];
+ const N=pose==='s'?[hx-20,hy-140]:[hx+90,mY+250],H=pose==='s'?[N[0]+400,mY+30]:[N[0]+450,mY+60];
+ const sd=(x,y)=>{const dx=H[0]-N[0],dy=H[1]-N[1],t=Math.max(0,Math.min(1,((x-N[0])*dx+(y-N[1])*dy)/(dx*dx+dy*dy)));return Math.hypot(N[0]+t*dx-x,N[1]+t*dy-y)};
+ const lit=(lx,ly,px,py)=>{const dx=px-lx,dy=py-ly,t=Math.max(0,Math.min(1,((hx-lx)*dx+(hy-ly)*dy)/(dx*dx+dy*dy)));
+  if(Math.hypot(lx+t*dx-hx,ly+t*dy-hy)<R)return false;
+  for(let k=1;k<60;k++){const x=lx+dx*k/60,y=ly+dy*k/60;if(k<57&&sd(x,y)<90)return false;for(const[a,b,w,h]of solid)if(x>a&&x<a+w&&y>b&&y<b+h)return false}return true};
+ for(const [k,id,ly0] of [['A','aX',C],['B','bX',bY],['C','cX',wY]]){
+  const lx=v(id),ly=ly0-40,d=Math.hypot(bx-lx,by-ly);
+  const front=(lx-bx)*(ex-bx)+(ly-by)*(ey-by)>0,frac=front?pts.filter(q=>lit(lx,ly,q[0],q[1])).length/pts.length:0;
+  const gl=Math.acos(Math.max(-1,Math.min(1,((lx-ex)*nx+(ly-ey)*ny)/Math.hypot(lx-ex,ly-ey))))*180/Math.PI;
+  view($('s'+k),[-100,-200,1500,C+300],(r,L,dim,pos,P)=>{
+   const pt=q=>q[0]+','+(C-q[1]),pg=(q,c,x='')=>P.push(`<polygon points="${q.map(pt).join(' ')}" class="${c}" ${x}/>`);
+   const ray=(a,l)=>[lx+l*Math.cos(a),ly+l*Math.sin(a)];
+   r(-60,0,60,C+200,'wall');r(0,C,cD,200,'cab');L(-100,0,1400,0,'fl');
+   r(0,bY,bD,bT,'blk');r(0,wY,wD,wT,'wht');r(0,0,hT,hY,'blk');r(hT,0,1400-hT,mY,'mat');
+   if(pose==='s')r(hT,mY,180,420,'pl');else r(hT,mY,500,120,'pl');
+   const F2=pose==='s'?[H[0]+900,mY+30]:[H[0]+850,mY+40],E=pose==='s'?[(N[0]+bx)/2,Math.min(N[1],by)-120]:[N[0]-20,mY+30];
+P.push(`<polyline points="${[N,H,F2].map(pt).join(' ')}" class="bd"/>`);
+   P.push(`<polyline points="${[N,E,[bx,by]].map(pt).join(' ')}" class="bd"/><polyline points="${[[hx,hy],N].map(pt).join(' ')}" class="bd"/>`);
+   const px=-ny,py=nx;P.push(`<polygon class="hd" points="${[[hx+90*nx+30*px,hy+90*ny+30*py],[hx+135*nx,hy+135*ny],[hx+90*nx-30*px,hy+90*ny-30*py]].map(pt).join(' ')}"/>`);
+   P.push(`<circle cx="${hx}" cy="${C-hy}" r="${R}" class="hd"/><circle cx="${ex}" cy="${C-ey}" r="14" class="ey"/>`);
+   const th=Math.atan2(by-ly,bx-lx),a=15*Math.PI/180,bl=d+250,beam=[[lx,ly],ray(th+a,bl),ray(th-a,bl)];
+   P.push(`<clipPath id="cp${k}"><polygon points="${beam.map(pt).join(' ')}"/></clipPath>`);pg(beam,'bm');
+   const dh=Math.hypot(hx-lx,hy-ly);
+   const Q=[],far=q=>{const dx=q[0]-lx,dy=q[1]-ly,l=Math.hypot(dx,dy)||1;return[q[0]+dx/l*4000,q[1]+dy/l*4000]};
+   if(dh>R){const ph=Math.atan2(hy-ly,hx-lx),a2=Math.asin(R/dh),tl=Math.sqrt(dh*dh-R*R);
+    Q.push([ray(ph+a2,tl),ray(ph+a2,4000),ray(ph-a2,4000),ray(ph-a2,tl)])}
+   const tx=H[0]-N[0],ty=H[1]-N[1],tn=Math.hypot(tx,ty),ox=-ty/tn*90,oy=tx/tn*90;
+   const polys=solid.map(([a,b,w,h])=>[[a,b],[a+w,b],[a+w,b+h],[a,b+h]]).concat([[[N[0]+ox,N[1]+oy],[H[0]+ox,H[1]+oy],[H[0]-ox,H[1]-oy],[N[0]-ox,N[1]-oy]]]);
+   for(const q of polys)for(let i=0;i<4;i++){const p1=q[i],p2=q[(i+1)%4];Q.push([p1,p2,far(p2),far(p1)])}
+   P.push(`<g class="sh" clip-path="url(#cp${k})">${Q.map(q=>`<polygon points="${q.map(pt).join(' ')}"/>`).join('')}</g>`);
+   L(bx-ny*110,by+nx*110,bx+ny*110,by-nx*110,'bk');
+   r(lx-40,ly,80,40,'lp');pos[id]=[lx,ly0===C?C+100:ly0+(ly0===bY?bT:wT)+110]});
+  $('o'+k).innerHTML=`<b>${Math.round(d/10)} cm</b> from lamp to book<br>Page lit: <b>${Math.round(frac*100)}%</b>${front?'':', the lamp lights the back of the book'}<br>Lamp <b>${Math.round(gl)}°</b> off your line of sight: ${gl<35?'in view, glare':gl<60?'at the edge of view':'out of view'}`}}
+$('cp').addEventListener('click',async()=>{
+ const t=F.map(([id,l])=>`${l}: ${v(id)/10} cm${id in S?'':' (estimate)'}`).join('\n');
+ try{await navigator.clipboard.writeText(t);$('msg').textContent='Copied'}catch(e){$('msg').textContent='Copy refused'}});
+addEventListener('resize',draw);setPose(pose);
+}
+</script>
+</body></html>
